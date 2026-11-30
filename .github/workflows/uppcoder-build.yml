@@ -1,0 +1,60 @@
+name: Build OmniRoute for Uppcoder
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "release/v3.8.55"
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.mjs"
+      - "src/**"
+      - "open-sse/**"
+      - "scripts/**"
+      - ".github/workflows/uppcoder-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uppcoder-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.0"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --include=optional --no-audit --no-fund --legacy-peer-deps
+      - name: Build full OmniRoute dashboard and API
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          OMNIROUTE_USE_TURBOPACK: "0"
+          OMNIROUTE_BUILD_MEMORY_MB: "6144"
+        run: npm run build
+      - name: Verify standalone server bundle
+        run: |
+          test -f .build/next/standalone/server.js
+          test -f .build/next/standalone/server-ws.mjs
+          test -d .build/next/standalone/.next
+          mkdir -p release
+          tar -czf release/omniroute-uppcoder-${GITHUB_SHA:0:12}.tar.gz -C .build/next/standalone .
+          sha256sum release/*.tar.gz > release/SHA256SUMS
+      - name: Upload Uppcoder build bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: omniroute-uppcoder-${{ github.sha }}
+          path: |
+            release/*.tar.gz
+            release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
