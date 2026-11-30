@@ -49,7 +49,7 @@ jobs:
           echo "=== Build output folders ==="
           ls -la
           if [ -d .build ]; then
-            find .build -maxdepth 6 -type f \\( -name 'server.js' -o -name 'server-ws.mjs' -o -name 'BUILD_ID' \\) -print
+            find .build -maxdepth 6 -type f -name 'server.js' -o -name 'server-ws.mjs' -o -name 'BUILD_ID'
             echo "=== .build/next contents ==="
             ls -la .build/next || true
             echo "=== standalone contents ==="
